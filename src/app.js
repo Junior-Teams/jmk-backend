@@ -1,0 +1,67 @@
+import cors from "cors";
+import express from "express";
+import { rateLimit } from "express-rate-limit";
+import { config } from "./config.js";
+import chatRoutes from "./routes/chat.js";
+import { resolveProvider } from "./services/ai.js";
+
+export const app = express();
+
+if (config.trustProxy) {
+  app.set("trust proxy", 1);
+}
+
+app.disable("x-powered-by");
+app.use(
+  cors({
+    origin:
+      config.corsOrigin === "*"
+        ? "*"
+        : config.corsOrigin.split(",").map((origin) => origin.trim()).filter(Boolean),
+  })
+);
+app.use(express.json({ limit: "32kb" }));
+
+app.get("/api/health", (_req, res) => {
+  let provider = config.ai.provider;
+  let aiReady = true;
+  try {
+    provider = resolveProvider(config.ai);
+  } catch (err) {
+    aiReady = false;
+    provider = err.message;
+  }
+  res.json({
+    ok: true,
+    service: "jmk-backend",
+    provider,
+    aiReady,
+    time: new Date().toISOString(),
+  });
+});
+
+const chatLimiter = rateLimit({
+  windowMs: config.chat.rateLimitWindowMs,
+  limit: config.chat.rateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Terlalu banyak pesan. Coba lagi sebentar lagi ya.",
+    reply: "Terlalu banyak pesan. Coba lagi sebentar lagi ya.",
+  },
+});
+
+app.use("/api", chatLimiter, chatRoutes);
+
+app.use((_req, res) => {
+  res.status(404).json({ error: "Endpoint tidak ditemukan." });
+});
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  if (err?.type === "entity.parse.failed" || err?.type === "entity.too.large") {
+    return res.status(400).json({ error: "Format request tidak valid." });
+  }
+  console.error("[http] unhandled error:", err);
+  return res.status(500).json({ error: "Terjadi kesalahan di server." });
+});
