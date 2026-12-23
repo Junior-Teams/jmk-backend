@@ -2,6 +2,7 @@ import cors from "cors";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { config } from "./config.js";
+import { requestLogger } from "./middleware/requestLogger.js";
 import chatRoutes from "./routes/chat.js";
 import { resolveProvider } from "./services/ai.js";
 
@@ -12,6 +13,7 @@ if (config.trustProxy) {
 }
 
 app.disable("x-powered-by");
+app.use(requestLogger);
 app.use(
   cors({
     origin:

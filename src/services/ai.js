@@ -68,31 +68,29 @@ async function withTimeout(timeoutMs, fn) {
   }
 }
 
-async function callOpencode(prompt, ai) {
-  const { url, password } = readOpencodeService(ai.opencode);
-
-  return withTimeout(ai.timeoutMs, async (signal) => {
-    const res = await fetch(`${url}/api/experimental/generate/text`, {
+async function requestOpencodeModel(service, prompt, providerID, modelID, timeoutMs) {
+  return withTimeout(timeoutMs, async (signal) => {
+    const res = await fetch(`${service.url}/api/experimental/generate/text`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: "Basic " + Buffer.from(`opencode:${password}`).toString("base64"),
+        authorization:
+          "Basic " + Buffer.from(`opencode:${service.password}`).toString("base64"),
       },
       body: JSON.stringify({
         prompt,
-        model: {
-          providerID: ai.opencode.providerID,
-          id: ai.opencode.modelID,
-        },
+        model: { providerID, id: modelID },
       }),
       signal,
     });
 
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      throw new Error(
+      const err = new Error(
         `OpenCode HTTP ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`
       );
+      err.status = res.status;
+      throw err;
     }
 
     const json = await res.json();
@@ -102,6 +100,37 @@ async function callOpencode(prompt, ai) {
     }
     return text.trim();
   });
+}
+
+async function callOpencode(prompt, ai) {
+  const service = readOpencodeService(ai.opencode);
+  const { providerID, modelID, fallbackModels } = ai.opencode;
+  const models = [
+    modelID,
+    ...fallbackModels.filter((model) => model !== modelID),
+  ];
+
+  let lastError;
+  for (let i = 0; i < models.length; i++) {
+    const currentModel = models[i];
+    try {
+      return await requestOpencodeModel(
+        service,
+        prompt,
+        providerID,
+        currentModel,
+        ai.timeoutMs
+      );
+    } catch (err) {
+      lastError = err;
+      const retryable = [404, 429, 502, 503].includes(err.status);
+      if (!retryable || i === models.length - 1) throw err;
+      console.warn(
+        `[ai] model ${providerID}/${currentModel} gagal (${err.status}), coba ${providerID}/${models[i + 1]}`
+      );
+    }
+  }
+  throw lastError;
 }
 
 async function callOpenai(prompt, ai) {

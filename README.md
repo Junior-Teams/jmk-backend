@@ -58,6 +58,39 @@ Catatan:
 - Rate limit default 15 request/menit per IP (`RATE_LIMIT_MAX`).
 - Kalau AI gagal: `503` dengan pesan ramah, atau `200` fallback kalau `AI_MOCK_FALLBACK=true`.
 
+### Tes pakai Postman
+
+Import file `postman/jmk-backend.postman_collection.json` di Postman (Import → File), lalu klik **Send**.
+Pastikan backend sudah jalan dan variable `baseUrl` = `http://localhost:3000` (atau URL tunnel/IP STB).
+Koleksinya sudah berisi: health check, chat UMKM, chat dengan history, uji luar topik, uji prompt injection, dan validasi pesan kosong.
+
+Atau manual di Postman:
+
+- Method: `POST`
+- URL: `http://localhost:3000/api/umkm/chat`
+- Headers: `Content-Type: application/json`
+- Body → raw → JSON:
+
+```json
+{ "message": "Ide usaha modal 2 juta apa ya? Singkat aja." }
+```
+
+## Logging
+
+Semua request dicatat ke stdout (kelihatan di `docker compose logs -f` atau terminal `npm run dev`):
+
+```
+[http] 2026-12-23T15:30:00.000Z -> POST /api/umkm/chat ip=127.0.0.1
+[chat] masuk ip=127.0.0.1 chars=42 history=0 pesan="Ide usaha modal 2 juta apa ya?"
+[chat] selesai provider=opencode replyChars=310
+[http] 2026-12-23T15:30:02.100Z <- POST /api/umkm/chat 200 2100ms ip=127.0.0.1
+```
+
+- Log `[ai]` muncul kalau model fallback dipakai, `[chat] AI error` kalau provider gagal.
+- Set `LOG_CHAT_PREVIEW=false` kalau tidak mau potongan pesan user ikut tercetak.
+- Di Docker, log dibatasi rotasi 10 MB x 3 file (`docker-compose.yml`) supaya tidak memenuhi storage STB.
+- Lihat log live: `docker compose logs -f api` (atau `docker logs -f jmk-backend`).
+
 ## 1. Prasyarat: OpenCode di host
 
 Backend memanggil OpenCode yang jalan di **host yang sama** (laptop atau STB).
@@ -237,6 +270,7 @@ kalau tidak pakai OpenCode lokal.
 | `503` / log `Service OpenCode tidak ditemukan` | Jalankan `opencode serve --service` / `opencode service start`, cek `opencode service status` dan file `~/.local/state/opencode/service.json` |
 | Container tidak bisa baca service OpenCode (`EACCES`) | Samakan `PUID`/`PGID` di `.env` dengan `id -u` / `id -g` host |
 | OpenCode `429 free usage limit` | Pastikan model `opencode-go` (`OPENCODE_MODEL=deepseek-v4.1-flash-fast`), bukan model gratis `opencode/*` |
+| `ModelNotFoundError` / `OpenCode HTTP 404` | Model tidak ada di katalog OpenCode perangkat (beda versi/katalog). Backend otomatis coba `OPENCODE_FALLBACK_MODELS`; update OpenCode (`opencode --version`), cek `opencode models \| grep opencode-go`, atau set `OPENCODE_MODEL` ke model yang tersedia lalu `docker compose up -d` |
 | Chat balas "sedang sibuk" | Cek `docker compose logs` / log OpenCode; naikkan `AI_TIMEOUT_MS` kalau koneksi lambat |
 | Health check container gagal | Pastikan port 3000 tidak bentrok (`PORT` di `.env`) |
 | Prompt aneh tetap lolos | Guardrails berlapis: regex di `src/routes/chat.js`, system prompt, dan `generate/text` tanpa tool akses |

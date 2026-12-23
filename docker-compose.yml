@@ -18,6 +18,11 @@ services:
       OPENCODE_SERVICE_FILE: /run/opencode/service.json
     volumes:
       - ${HOME}/.local/state/opencode:/run/opencode:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test:
         - CMD

@@ -14,6 +14,7 @@ export const config = {
   host: process.env.HOST || "0.0.0.0",
   trustProxy: process.env.TRUST_PROXY !== "false",
   corsOrigin: process.env.CORS_ORIGIN || "*",
+  logChatPreview: process.env.LOG_CHAT_PREVIEW !== "false",
 
   ai: {
     // auto | opencode | openai | mock
@@ -29,6 +30,13 @@ export const config = {
       password: process.env.OPENCODE_PASSWORD || "",
       providerID: process.env.OPENCODE_MODEL_PROVIDER || "opencode-go",
       modelID: process.env.OPENCODE_MODEL || "deepseek-v4.1-flash-fast",
+      fallbackModels: (
+        process.env.OPENCODE_FALLBACK_MODELS ||
+        "deepseek-v4.1-flash,glm-5.3-flash,qwen3.8-flash,minimax-m3.1-flash,mimo-v2.6-flash"
+      )
+        .split(",")
+        .map((model) => model.trim())
+        .filter(Boolean),
     },
 
     openai: {

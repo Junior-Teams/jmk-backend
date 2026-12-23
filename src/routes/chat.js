@@ -65,8 +65,17 @@ router.post("/umkm/chat", async (req, res) => {
   }
 
   const text = message.trim().slice(0, config.chat.maxMessageChars);
+  const preview = config.logChatPreview
+    ? ` pesan="${text.replace(/\s+/g, " ").slice(0, 100)}"`
+    : "";
+  console.log(
+    `[chat] masuk ip=${req.ip || "-"} chars=${text.length} history=${
+      Array.isArray(history) ? history.length : 0
+    }${preview}`
+  );
 
   if (BLOCKED_PATTERNS.some((pattern) => pattern.test(text))) {
+    console.log('[chat] ditolak filter prompt injection / luar topik pola');
     return res.json({ reply: REFUSAL_REPLY });
   }
 
@@ -74,6 +83,9 @@ router.post("/umkm/chat", async (req, res) => {
 
   try {
     const { text: reply, provider } = await generateText(prompt);
+    console.log(
+      `[chat] selesai provider=${provider} replyChars=${reply.length}`
+    );
     return res.json({
       reply: reply.slice(0, 1500),
       provider,
