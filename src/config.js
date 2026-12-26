@@ -53,4 +53,20 @@ export const config = {
     rateLimitWindowMs: intEnv("RATE_LIMIT_WINDOW_MS", 60_000),
     rateLimitMax: intEnv("RATE_LIMIT_MAX", 15),
   },
+
+  poster: {
+    maxPhotos: intEnv("POSTER_MAX_PHOTOS", 4),
+    maxFileMb: intEnv("POSTER_MAX_FILE_MB", 8),
+    rateLimitMax: intEnv("POSTER_RATE_LIMIT_MAX", 10),
+    aiCopy: process.env.POSTER_AI_COPY !== "false",
+    fontsDir: process.env.POSTER_FONTS_DIR || path.join(process.cwd(), "assets/fonts"),
+    bgRemoval: {
+      // none | imgly
+      provider: (process.env.BG_REMOVAL_PROVIDER || "imgly").trim().toLowerCase(),
+      // small (~40MB, cepat) | medium (~80MB, lebih rapi)
+      model: (process.env.BG_REMOVAL_MODEL || "small").trim().toLowerCase(),
+      maxPhotos: intEnv("BG_REMOVAL_MAX_PHOTOS", 1),
+      timeoutMs: intEnv("BG_REMOVAL_TIMEOUT_MS", 90_000),
+    },
+  },
 };

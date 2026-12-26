@@ -1,12 +1,28 @@
-FROM node:22-alpine
+FROM node:22-bookworm-slim
 
-ENV NODE_ENV=production
+ARG TARGETARCH
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends fontconfig libgomp1 ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
+ENV NODE_ENV=production
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev \
+  && npm cache clean --force \
+  && rm -rf node_modules/onnxruntime-node/bin/napi-v3/darwin node_modules/onnxruntime-node/bin/napi-v3/win32 \
+  && if [ "$TARGETARCH" = "arm64" ]; then rm -rf node_modules/onnxruntime-node/bin/napi-v3/linux/x64; else rm -rf node_modules/onnxruntime-node/bin/napi-v3/linux/arm64; fi \
+  && rm -f node_modules/onnxruntime-node/bin/napi-v3/linux/*/libonnxruntime_providers_cuda.so \
+           node_modules/onnxruntime-node/bin/napi-v3/linux/*/libonnxruntime_providers_tensorrt.so
 
 COPY src ./src
+COPY assets ./assets
+
+RUN mkdir -p /usr/share/fonts/truetype/jmk \
+  && cp assets/fonts/*.ttf /usr/share/fonts/truetype/jmk/ \
+  && fc-cache -f
 
 USER node
 EXPOSE 3000
