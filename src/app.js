@@ -5,6 +5,14 @@ import { config } from "./config.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import chatRoutes from "./routes/chat.js";
 import { resolveProvider } from "./services/ai.js";
+import authRoutes from "./routes/auth.js";
+import inventoryRoutes from "./routes/inventory.js";
+import financeRoutes from "./routes/finance.js";
+import plannerRoutes from "./routes/planner.js";
+import adsRoutes from "./routes/ads.js";
+import approvalsRoutes from "./routes/approvals.js";
+import { requireAuth } from "./middlewares/auth.js";
+import { errorHandler } from "./middlewares/error.js";
 
 export const app = express();
 
@@ -55,9 +63,18 @@ const chatLimiter = rateLimit({
 
 app.use("/api", chatLimiter, chatRoutes);
 
+app.use("/api/auth", authRoutes);
+app.use("/api/inventory", requireAuth, inventoryRoutes);
+app.use("/api/finance", requireAuth, financeRoutes);
+app.use("/api/planner", requireAuth, plannerRoutes);
+app.use("/api/ads", requireAuth, adsRoutes);
+app.use("/api/approvals", requireAuth, approvalsRoutes);
+
 app.use((_req, res) => {
   res.status(404).json({ error: "Endpoint tidak ditemukan." });
 });
+
+app.use(errorHandler);
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
