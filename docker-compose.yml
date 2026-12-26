@@ -1,10 +1,38 @@
 services:
+  mysql:
+    image: mysql:8.0
+    container_name: jmk-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ganti_root_password_kuat}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-jmk_umkm}
+      MYSQL_USER: ${MYSQL_USER:-jmk}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ganti_password_kuat}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysqladmin ping -h 127.0.0.1 -u"$$MYSQL_USER" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   api:
     build:
       context: .
     image: ${IMAGE_NAME:-jmk-backend:latest}
     container_name: jmk-backend
     restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
     # Host networking: container bisa akses OpenCode di 127.0.0.1 host.
     # Aman untuk laptop Linux & STB Armbian. Lihat README untuk catatan Docker Desktop.
     network_mode: host
@@ -33,3 +61,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+volumes:
+  mysqldata:

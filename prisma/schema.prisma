@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum FinancialType {
+  income
+  expense
+}
+
+enum FinancialStatus {
+  draft
+  posted
+}
+
+enum AdPlatform {
+  meta
+  google
+}
+
+enum AdStatus {
+  draft
+  pending_approval
+  active
+  rejected
+}
+
+enum ApprovalActionType {
+  PUBLISH_AD
+  SAVE_MEDIA_PLAN
+  POST_EXPENSE
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+}
+
+model User {
+  id              String           @id @default(cuid())
+  email           String           @unique
+  passwordHash    String?
+  createdAt       DateTime         @default(now())
+  businessProfile BusinessProfile?
+  oauthAccounts   OAuthAccount[]
+}
+
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  provider          String
+  providerAccountId String
+  userId            String
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model BusinessProfile {
+  id               String            @id @default(cuid())
+  userId           String            @unique
+  businessName     String
+  category         String
+  avatarUrl        String?           @db.Text
+  isPublic         Boolean           @default(false)
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rawMaterials     RawMaterial[]
+  products         Product[]
+  financialRecords FinancialRecord[]
+  mediaPlans       MediaPlan[]
+  adCampaigns      AdCampaign[]
+  approvals        AgentApproval[]
+}
+
+model RawMaterial {
+  id                String            @id @default(cuid())
+  businessId        String
+  name              String
+  unit              String
+  stockQty          Float             @default(0)
+  costPerUnit       Float             @default(0)
+  minStockThreshold Float             @default(0)
+  business          BusinessProfile   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  productMaterials  ProductMaterial[]
+
+  @@index([businessId])
+}
+
+model Product {
+  id           String            @id @default(cuid())
+  businessId   String
+  name         String
+  sellingPrice Float
+  business     BusinessProfile   @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  materials    ProductMaterial[]
+
+  @@index([businessId])
+}
+
+model ProductMaterial {
+  productId     String
+  rawMaterialId String
+  qtyRequired   Float
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  rawMaterial   RawMaterial @relation(fields: [rawMaterialId], references: [id], onDelete: Cascade)
+
+  @@id([productId, rawMaterialId])
+  @@index([rawMaterialId])
+}
+
+model FinancialRecord {
+  id             String          @id @default(cuid())
+  businessId     String
+  type           FinancialType
+  amount         Float
+  description    String          @db.Text
+  status         FinancialStatus @default(draft)
+  createdByAgent Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  business       BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+}
+
+model MediaPlan {
+  id               String          @id @default(cuid())
+  businessId       String
+  title            String
+  estimatedCost    Float
+  estimatedRevenue Float
+  projectedProfit  Float
+  breakdownJson    Json
+  createdAt        DateTime        @default(now())
+  business         BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+}
+
+model AdCampaign {
+  id                 String          @id @default(cuid())
+  businessId         String
+  platform           AdPlatform
+  budget             Float
+  adCopy             String          @db.Text
+  targetAudience     String          @db.Text
+  externalCampaignId String?
+  status             AdStatus        @default(draft)
+  createdAt          DateTime        @default(now())
+  business           BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+}
+
+model AgentApproval {
+  id            String             @id @default(cuid())
+  businessId    String
+  agentTaskName String
+  actionType    ApprovalActionType
+  payloadJson   Json
+  reasoning     String             @db.Text
+  status        ApprovalStatus     @default(pending)
+  approvedAt    DateTime?
+  createdAt     DateTime           @default(now())
+  business      BusinessProfile    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+}
