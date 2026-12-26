@@ -20,8 +20,13 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/api/health",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "health"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "health"
+          ]
         }
       }
     },
@@ -46,8 +51,14 @@
         },
         "url": {
           "raw": "{{baseUrl}}/api/umkm/chat",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "umkm", "chat"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "umkm",
+            "chat"
+          ]
         }
       }
     },
@@ -72,8 +83,14 @@
         },
         "url": {
           "raw": "{{baseUrl}}/api/umkm/chat",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "umkm", "chat"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "umkm",
+            "chat"
+          ]
         }
       }
     },
@@ -98,8 +115,14 @@
         },
         "url": {
           "raw": "{{baseUrl}}/api/umkm/chat",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "umkm", "chat"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "umkm",
+            "chat"
+          ]
         }
       }
     },
@@ -124,8 +147,14 @@
         },
         "url": {
           "raw": "{{baseUrl}}/api/umkm/chat",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "umkm", "chat"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "umkm",
+            "chat"
+          ]
         }
       }
     },
@@ -150,8 +179,91 @@
         },
         "url": {
           "raw": "{{baseUrl}}/api/umkm/chat",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "umkm", "chat"]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "umkm",
+            "chat"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Poster - daftar gaya (styles)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/umkm/poster/styles",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "umkm",
+            "poster",
+            "styles"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Poster - upload foto (pilih file di field photos)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "photos",
+              "type": "file",
+              "src": []
+            },
+            {
+              "key": "namaUsaha",
+              "value": "Kopi Senja",
+              "type": "text"
+            },
+            {
+              "key": "produk",
+              "value": "Kopi Susu Gula Aren",
+              "type": "text"
+            },
+            {
+              "key": "harga",
+              "value": "Mulai Rp18.000",
+              "type": "text"
+            },
+            {
+              "key": "kontak",
+              "value": "WA 0812-3456-7890",
+              "type": "text"
+            },
+            {
+              "key": "gaya",
+              "value": "hangat",
+              "type": "text"
+            },
+            {
+              "key": "hapusBg",
+              "value": "true",
+              "type": "text"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/umkm/poster",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "umkm",
+            "poster"
+          ]
         }
       }
     }

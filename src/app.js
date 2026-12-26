@@ -4,7 +4,9 @@ import { rateLimit } from "express-rate-limit";
 import { config } from "./config.js";
 import { requestLogger } from "./middleware/requestLogger.js";
 import chatRoutes from "./routes/chat.js";
+import posterRoutes from "./routes/poster.js";
 import { resolveProvider } from "./services/ai.js";
+import { getPosterStyles } from "./services/poster.js";
 
 export const app = express();
 
@@ -42,6 +44,10 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+app.get("/api/umkm/poster/styles", (_req, res) => {
+  res.json({ data: getPosterStyles() });
+});
+
 const chatLimiter = rateLimit({
   windowMs: config.chat.rateLimitWindowMs,
   limit: config.chat.rateLimitMax,
@@ -53,7 +59,18 @@ const chatLimiter = rateLimit({
   },
 });
 
+const posterLimiter = rateLimit({
+  windowMs: config.chat.rateLimitWindowMs,
+  limit: config.poster.rateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Terlalu banyak request poster. Coba lagi sebentar lagi ya.",
+  },
+});
+
 app.use("/api", chatLimiter, chatRoutes);
+app.use("/api", posterLimiter, posterRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: "Endpoint tidak ditemukan." });
@@ -63,6 +80,9 @@ app.use((_req, res) => {
 app.use((err, _req, res, _next) => {
   if (err?.type === "entity.parse.failed" || err?.type === "entity.too.large") {
     return res.status(400).json({ error: "Format request tidak valid." });
+  }
+  if (err?.code === "LIMIT_FILE_SIZE") {
+    return res.status(400).json({ error: "Ukuran file terlalu besar." });
   }
   console.error("[http] unhandled error:", err);
   return res.status(500).json({ error: "Terjadi kesalahan di server." });

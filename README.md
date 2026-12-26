@@ -75,6 +75,84 @@ Atau manual di Postman:
 { "message": "Ide usaha modal 2 juta apa ya? Singkat aja." }
 ```
 
+### `POST /api/umkm/poster`
+
+Generate poster UMKM 1080×1350 (PNG) dari 1–4 foto upload — **tanpa API key tambahan** (copy dari LLM yang ada, background removal offline model lokal).
+
+`multipart/form-data`:
+
+| Field | Wajib | Keterangan |
+|---|---|---|
+| `photos` (atau `foto`) | ya | 1–4 file JPG/PNG/WEBP, maks 8 MB per foto |
+| `namaUsaha` | salah satu dari `namaUsaha`/`produk` | maks 40 char, tampil di badge |
+| `produk` | salah satu dari `namaUsaha`/`produk` | maks 80 char |
+| `harga` | tidak | maks 32 char, tampil di footer |
+| `kontak` | tidak | maks 60 char (WA/IG/alamat) |
+| `tagline` | tidak | maks 80 char, dipakai kalau AI copy off/gagal |
+| `gaya` | tidak | `hangat` (default) \| `elegan` \| `bersih` \| `gelap` \| `laut` \| `segar` \| `manis` \| `retro` \| `promo` \| `minimal` |
+| `hapusBg` | tidak | `true` (default) atau `false` |
+
+Response: `image/png` (binary), header `X-Poster-Gaya`, `X-Poster-Bg-Removed`, `X-Poster-Copy-Source`.
+
+### `GET /api/umkm/poster/styles`
+
+Daftar preset gaya poster (untuk ditampilkan di frontend sebagai pilihan):
+
+```json
+{
+  "data": [
+    {
+      "id": "hangat",
+      "nama": "Hangat",
+      "deskripsi": "Cream hangat dengan aksen oranye, judul tebal, cocok untuk kuliner.",
+      "cocokUntuk": "Kuliner, warung, katering",
+      "layout": "classic",
+      "palette": { "background": "#FFF6EC", "accent": "#D96C2C", "ink": "#3B1E12" }
+    }
+  ]
+}
+```
+
+Preset yang tersedia (5 jenis layout):
+
+| Gaya | Layout | Tema | Cocok untuk |
+|---|---|---|---|
+| `hangat` | classic | cream + oranye, Poppins bold | kuliner, warung, katering |
+| `elegan` | classic | ivory + terracotta, serif | fashion, kerajinan, butik |
+| `bersih` | classic | putih + teal, modern | jasa, produk modern, teknologi |
+| `gelap` | overlay (foto full-bleed) | hitam + emas, serif | coffee shop, resto, brand premium |
+| `laut` | overlay (foto full-bleed) | biru navy + coral | seafood, jasa, travel, produk segar |
+| `segar` | split (header blok) | hijau daun + putih | makanan sehat, pertanian, minuman |
+| `manis` | split (header blok) | pink pastel, serif | bakery, kue, fashion, beauty |
+| `retro` | promo (stiker harga) | cream + brick red, Bebas Neue | warung, street food, event |
+| `promo` | promo (stiker harga) | kuning + hitam + merah, Archivo Black | diskon, promo, jualan harian |
+| `minimal` | frame (centered) | ivory + bingkai tipis, serif | kerajinan, kopi, studio |
+
+```bash
+curl -X POST http://127.0.0.1:3000/api/umkm/poster \
+  -F 'photos=@foto-produk.jpg' \
+  -F 'namaUsaha=Kopi Senja' \
+  -F 'produk=Kopi Susu Gula Aren' \
+  -F 'harga=Mulai Rp18.000' \
+  -F 'kontak=WA 0812-3456-7890' \
+  -F 'gaya=hangat' \
+  -o poster.png
+```
+
+Cara kerjanya:
+1. `sharp` auto-rotate, crop `cover`/`attention`, koreksi warna ringan, sharpen, mask rounded.
+2. Background removal offline pakai `@imgly/background-removal-node` (model ONNX di-bundle, `small` ~40 MB) untuk foto hero — antrean serial biar RAM aman di STB. Gagal/timeout → otomatis pakai foto asli (poster tetap jadi).
+3. Copy (judul, tagline, CTA) digenerate LLM yang sama dengan chat, output divalidasi JSON + batas karakter + filter anti-repetisi; gagal → fallback teks dari field.
+4. Template SVG preset (10 gaya, 5 layout) dirender sharp + foto asli → PNG 1080×1350.
+
+Catatan:
+- Font Poppins, DM Serif Display, Bebas Neue, dan Archivo Black ada di `assets/fonts` dan otomatis di-install di image Docker. Untuk run native tanpa Docker:
+  ```bash
+  mkdir -p ~/.local/share/fonts/jmk && cp assets/fonts/*.ttf ~/.local/share/fonts/jmk/ && fc-cache -f
+  ```
+- Background removal offline butuh RAM/CPU lumayan (di laptop x64 ~6–15 detik & puncak ~1.2 GB saat model load; STB bisa lebih lambat). Kalau STB mepet: `BG_REMOVAL_MODEL=small`, `BG_REMOVAL_MAX_PHOTOS=1`, `POSTER_AI_COPY=false`, atau `BG_REMOVAL_PROVIDER=none`.
+- Rate limit poster default 10 request/menit/IP (`POSTER_RATE_LIMIT_MAX`).
+
 ## Logging
 
 Semua request dicatat ke stdout (kelihatan di `docker compose logs -f` atau terminal `npm run dev`):
