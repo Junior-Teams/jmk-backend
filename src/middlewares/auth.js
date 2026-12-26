@@ -17,9 +17,9 @@ export async function requireAuth(req, res, next) {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, businessProfile: { select: { id: true } } },
+    select: { id: true, email: true, role: true, businessProfile: { select: { id: true } } },
   });
   if (!user?.businessProfile) return res.status(401).json({ ok: false, error: "Akun tidak memiliki profil usaha." });
-  req.user = { userId: user.id, businessId: user.businessProfile.id, email: user.email };
+  req.user = { userId: user.id, businessId: user.businessProfile.id, email: user.email, role: user.role };
   return next();
 }

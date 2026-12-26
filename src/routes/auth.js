@@ -12,7 +12,7 @@ const profileSchema = z.object({ businessName: z.string().trim().min(1).max(120)
 
 function tokenFor(user) {
   if (!process.env.JWT_SECRET) throw httpError(500, "JWT_SECRET belum dikonfigurasi.");
-  return jwt.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign({ userId: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "7d" });
 }
 
 router.post("/register", async (req, res) => {
@@ -23,7 +23,7 @@ router.post("/register", async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 12);
   try {
     const user = await prisma.user.create({ data: { email, passwordHash, businessProfile: { create: { businessName, category } } }, include: { businessProfile: true } });
-    return res.status(201).json({ ok: true, token: tokenFor(user), user: { id: user.id, email: user.email, businessProfile: user.businessProfile } });
+    return res.status(201).json({ ok: true, token: tokenFor(user), user: { id: user.id, email: user.email, role: user.role, businessProfile: user.businessProfile } });
   } catch (error) {
     if (error?.code === "P2002") throw httpError(409, "Email sudah terdaftar.");
     throw error;
@@ -36,7 +36,7 @@ router.post("/login", async (req, res) => {
   if (!process.env.JWT_SECRET) throw httpError(500, "JWT_SECRET belum dikonfigurasi.");
   const user = await prisma.user.findUnique({ where: { email: parsed.data.email }, include: { businessProfile: true } });
   if (!user?.passwordHash || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) throw httpError(401, "Email atau password salah.");
-  return res.json({ ok: true, token: tokenFor(user), user: { id: user.id, email: user.email, businessProfile: user.businessProfile } });
+  return res.json({ ok: true, token: tokenFor(user), user: { id: user.id, email: user.email, role: user.role, businessProfile: user.businessProfile } });
 });
 
 router.post("/google", async (req, res) => {
@@ -117,7 +117,7 @@ router.post("/google", async (req, res) => {
     return res.json({
       ok: true,
       token: tokenFor(user),
-      user: { id: user.id, email: user.email, businessProfile: user.businessProfile },
+      user: { id: user.id, email: user.email, role: user.role, businessProfile: user.businessProfile },
     });
   } catch (error) {
     if (error?.code === "P2002") throw httpError(409, "Akun Google ini sudah tertaut ke akun lain. Coba login ulang.");
