@@ -3,7 +3,7 @@ FROM node:22-bookworm-slim
 ARG TARGETARCH
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends fontconfig libgomp1 ca-certificates \
+  && apt-get install -y --no-install-recommends fontconfig libgomp1 ca-certificates openssl \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -16,6 +16,9 @@ RUN npm ci --omit=dev \
   && if [ "$TARGETARCH" = "arm64" ]; then rm -rf node_modules/onnxruntime-node/bin/napi-v3/linux/x64; else rm -rf node_modules/onnxruntime-node/bin/napi-v3/linux/arm64; fi \
   && rm -f node_modules/onnxruntime-node/bin/napi-v3/linux/*/libonnxruntime_providers_cuda.so \
            node_modules/onnxruntime-node/bin/napi-v3/linux/*/libonnxruntime_providers_tensorrt.so
+
+COPY prisma ./prisma
+RUN DATABASE_URL="mysql://build:build@127.0.0.1:3306/build" npx prisma generate
 
 COPY src ./src
 COPY assets ./assets

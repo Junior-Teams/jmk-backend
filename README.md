@@ -225,12 +225,17 @@ cp .env.example .env
 
 ```bash
 docker compose up -d --build
+docker compose exec api npx prisma db push --skip-generate
+docker compose exec api npm run db:seed
 docker compose ps
 docker compose logs -f
 ```
 
+`prisma db push` membuat tabel MySQL sesuai `prisma/schema.prisma`, lalu `db:seed` mengisi akun demo
+(`admin@jmk.test` / `business@jmk.test`). Jalankan keduanya sekali setelah database baru dibuat.
+
 Cara kerjanya:
-- Image `node:22-alpine` tersedia untuk `amd64` (laptop) dan `arm64` (STB), jadi build lokal jalan di keduanya.
+- Image `node:22-bookworm-slim` tersedia untuk `amd64` (laptop) dan `arm64` (STB), jadi build lokal jalan di keduanya.
 - Container pakai `network_mode: host` supaya bisa mengakses OpenCode di `127.0.0.1` host (termasuk port dinamisnya).
 - Container membaca `~/.local/state/opencode/service.json` lewat mount read-only di `/run/opencode`.
 - Kalau user Linux/STB kamu bukan UID 1000, sesuaikan `PUID` dan `PGID` di `.env` dengan hasil `id -u` dan `id -g`.
@@ -255,11 +260,15 @@ Butuh Node 20+.
 
 ```bash
 npm install
+npx prisma generate
+npx prisma db push
+npm run db:seed
 npm run dev        # atau: npm start
 npm test
 ```
 
-Default membaca `~/.local/state/opencode/service.json` di home user yang menjalankan Node.
+Default membaca `~/.local/state/opencode/service.json` di home user yang menjalankan Node. Database MySQL
+bisa dijalankan lewat `docker compose up -d mysql` dan sesuaikan `DATABASE_URL` di `.env`.
 
 ## 3. Deploy ke STB Armbian
 
@@ -280,6 +289,8 @@ Langkah:
    ```bash
    cp .env.example .env
    docker compose up -d --build
+   docker compose exec api npx prisma db push --skip-generate
+   docker compose exec api npm run db:seed
    ```
 3. Cek `opencode service status`, lalu `curl http://127.0.0.1:3000/api/health`.
 
