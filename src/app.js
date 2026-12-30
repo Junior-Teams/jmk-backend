@@ -98,15 +98,3 @@ app.use((_req, res) => {
 });
 
 app.use(errorHandler);
-
-// eslint-disable-next-line no-unused-vars
-app.use((err, _req, res, _next) => {
-  if (err?.type === "entity.parse.failed" || err?.type === "entity.too.large") {
-    return res.status(400).json({ error: "Format request tidak valid." });
-  }
-  if (err?.code === "LIMIT_FILE_SIZE") {
-    return res.status(400).json({ error: "Ukuran file terlalu besar." });
-  }
-  console.error("[http] unhandled error:", err);
-  return res.status(500).json({ error: "Terjadi kesalahan di server." });
-});
