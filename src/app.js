@@ -13,6 +13,7 @@ import financeRoutes from "./routes/finance.js";
 import plannerRoutes from "./routes/planner.js";
 import adsRoutes from "./routes/ads.js";
 import approvalsRoutes from "./routes/approvals.js";
+import integrationsRoutes from "./routes/integrations.js";
 import { requireAuth } from "./middlewares/auth.js";
 import { errorHandler } from "./middlewares/error.js";
 
@@ -77,8 +78,11 @@ const posterLimiter = rateLimit({
   },
 });
 
-app.use("/api", chatLimiter, chatRoutes);
-app.use("/api", posterLimiter, posterRoutes);
+// Limiters are scoped to their endpoints; mounted on "/api" they throttled every route.
+app.use("/api/umkm/chat", chatLimiter);
+app.use("/api/umkm/poster", posterLimiter);
+app.use("/api", chatRoutes);
+app.use("/api", posterRoutes);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/inventory", requireAuth, inventoryRoutes);
@@ -86,6 +90,8 @@ app.use("/api/finance", requireAuth, financeRoutes);
 app.use("/api/planner", requireAuth, plannerRoutes);
 app.use("/api/ads", requireAuth, adsRoutes);
 app.use("/api/approvals", requireAuth, approvalsRoutes);
+// Auth is applied per route: the OAuth callback is called by Google/Meta without a token.
+app.use("/api/integrations", integrationsRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: "Endpoint tidak ditemukan." });

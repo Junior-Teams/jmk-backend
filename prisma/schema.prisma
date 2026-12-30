@@ -41,6 +41,23 @@ enum ApprovalStatus {
   rejected
 }
 
+enum IntegrationMode {
+  sandbox
+  live
+}
+
+enum CredentialSource {
+  oauth
+  platform
+}
+
+enum AdConnectionStatus {
+  needs_account
+  active
+  expired
+  error
+}
+
 enum UserRole {
   ADMIN
   BUSINESS
@@ -82,6 +99,7 @@ model BusinessProfile {
   mediaPlans       MediaPlan[]
   adCampaigns      AdCampaign[]
   approvals        AgentApproval[]
+  adConnections    AdConnection[]
 }
 
 model RawMaterial {
@@ -176,4 +194,37 @@ model AgentApproval {
   business      BusinessProfile    @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@index([businessId, status])
+}
+
+/// One connected ad platform per business. Tokens are AES-256-GCM encrypted
+/// (src/lib/crypto.js); `platform` connections use the team sandbox
+/// credentials from env and store no tokens.
+model AdConnection {
+  id               String             @id @default(cuid())
+  businessId       String
+  provider         AdPlatform
+  mode             IntegrationMode    @default(sandbox)
+  credentialSource CredentialSource   @default(oauth)
+  status           AdConnectionStatus @default(needs_account)
+  externalUserId   String?
+  externalUserName String?
+  accountId        String?
+  accountName      String?
+  currency         String?
+  /// Google: manager account used as login-customer-id.
+  loginCustomerId  String?
+  /// Meta: Facebook Page used for ad creatives.
+  pageId           String?
+  pageName         String?
+  scopes           String?            @db.Text
+  accessTokenEnc   String?            @db.Text
+  refreshTokenEnc  String?            @db.Text
+  tokenExpiresAt   DateTime?
+  lastError        String?            @db.Text
+  lastCheckedAt    DateTime?
+  connectedAt      DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  business         BusinessProfile    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, provider])
 }

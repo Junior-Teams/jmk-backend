@@ -54,6 +54,42 @@ export const config = {
     rateLimitMax: intEnv("RATE_LIMIT_MAX", 15),
   },
 
+  integrations: {
+    // sandbox | live — label stored on every connection; live needs Meta App Review and Google Explorer access.
+    mode: (process.env.INTEGRATIONS_MODE || "sandbox").trim().toLowerCase(),
+    frontendUrl: (process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/+$/, ""),
+    frontendPath: process.env.FRONTEND_INTEGRATIONS_PATH || "/dashboard/integrations",
+    // base64 of 32 random bytes: openssl rand -base64 32
+    encryptionKey: process.env.INTEGRATION_ENCRYPTION_KEY || "",
+    requestTimeoutMs: intEnv("INTEGRATION_TIMEOUT_MS", 15_000),
+
+    google: {
+      // Developer tokens were sunset on 2026-09-09: access level now comes from
+      // the Google Cloud project that owns the OAuth client below.
+      apiVersion: process.env.GOOGLE_ADS_API_VERSION || "v26",
+      clientId: process.env.GOOGLE_ADS_CLIENT_ID || "",
+      clientSecret: process.env.GOOGLE_ADS_CLIENT_SECRET || "",
+      redirectUri: process.env.GOOGLE_ADS_REDIRECT_URI || "",
+      // Team sandbox credentials, used by POST /api/integrations/google/sandbox.
+      sandboxRefreshToken: process.env.GOOGLE_ADS_SANDBOX_REFRESH_TOKEN || "",
+      sandboxLoginCustomerId: (process.env.GOOGLE_ADS_SANDBOX_LOGIN_CUSTOMER_ID || "").replace(/\D/g, ""),
+      sandboxCustomerId: (process.env.GOOGLE_ADS_SANDBOX_CUSTOMER_ID || "").replace(/\D/g, ""),
+    },
+
+    meta: {
+      graphVersion: process.env.META_GRAPH_VERSION || "v27.0",
+      appId: process.env.META_APP_ID || "",
+      appSecret: process.env.META_APP_SECRET || "",
+      redirectUri: process.env.META_REDIRECT_URI || "",
+      // Facebook Login for Business configuration (User access token); replaces `scope`.
+      loginConfigId: process.env.META_LOGIN_CONFIG_ID || "",
+      // Team sandbox credentials, used by POST /api/integrations/meta/sandbox.
+      sandboxAccessToken: process.env.META_SANDBOX_ACCESS_TOKEN || "",
+      sandboxAdAccountId: process.env.META_SANDBOX_AD_ACCOUNT_ID || "",
+      sandboxPageId: process.env.META_SANDBOX_PAGE_ID || "",
+    },
+  },
+
   poster: {
     maxPhotos: intEnv("POSTER_MAX_PHOTOS", 4),
     maxFileMb: intEnv("POSTER_MAX_FILE_MB", 8),
