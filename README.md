@@ -153,6 +153,25 @@ Catatan:
 - Background removal offline butuh RAM/CPU lumayan (di laptop x64 ~6–15 detik & puncak ~1.2 GB saat model load; STB bisa lebih lambat). Kalau STB mepet: `BG_REMOVAL_MODEL=small`, `BG_REMOVAL_MAX_PHOTOS=1`, `POSTER_AI_COPY=false`, atau `BG_REMOVAL_PROVIDER=none`.
 - Rate limit poster default 10 request/menit/IP (`POSTER_RATE_LIMIT_MAX`).
 
+### Integrasi iklan (Google Ads & Meta)
+
+Semua endpoint butuh `Authorization: Bearer <token>`, kecuali `callback` (dipanggil Google/Meta). Token iklan dienkripsi AES-256-GCM dan tidak pernah dikirim ke frontend. `:provider` = `google` | `meta`.
+
+| Method | Endpoint | Fungsi |
+|---|---|---|
+| GET | `/api/integrations` | Status semua provider (terhubung, akun terpilih, mode sandbox, error terakhir) |
+| GET | `/api/integrations/:provider/connect` | `{ url }` halaman login Google/Meta, frontend lalu `window.location = url` |
+| GET | `/api/integrations/:provider/callback` | Tukar kode OAuth, simpan token, redirect ke `FRONTEND_URL/dashboard/integrations?provider=..&status=connected\|needs_account\|cancelled\|error` |
+| GET | `/api/integrations/:provider/accounts` | Daftar akun iklan (dan Halaman Facebook untuk Meta) |
+| PUT | `/api/integrations/:provider` | Pilih akun: `{ "accountId": "...", "pageId": "..." }` |
+| POST | `/api/integrations/:provider/test` | Panggilan baca untuk membuktikan koneksi bekerja |
+| POST | `/api/integrations/:provider/sandbox` | Hubungkan ke akun sandbox tim dari `.env` (untuk akun demo juri) |
+| DELETE | `/api/integrations/:provider?revoke=true` | Putuskan koneksi; `revoke=true` juga mencabut izin di Google/Meta |
+
+Error dari provider dikembalikan sebagai `{ ok: false, error, provider, reconnect }`. Kalau `reconnect: true`, tampilkan tombol "Hubungkan ulang".
+
+Setelah menambah model `AdConnection`, jalankan `npx prisma db push`. Variabel yang dibutuhkan ada di `.env.example` bagian *Integrasi iklan*.
+
 ## Logging
 
 Semua request dicatat ke stdout (kelihatan di `docker compose logs -f` atau terminal `npm run dev`):
