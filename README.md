@@ -167,6 +167,18 @@ Semua body berupa JSON (`Content-Type: application/json`). Login/register/google
 
 `GOOGLE_CLIENT_ID` backend harus sama dengan milik frontend, karena `aud` pada `id_token` dicek.
 
+### Keuangan (`/api/finance`)
+
+Semua endpoint butuh `Authorization: Bearer <token>` dan hanya menyentuh data usaha milik token tersebut.
+
+| Method | Endpoint | Body / Query | Fungsi |
+|---|---|---|---|
+| GET | `/api/finance/records` | `?type=income\|expense&status=draft\|posted&q=&from=YYYY-MM-DD&to=YYYY-MM-DD&page=1&pageSize=20` (maks 100) | Daftar transaksi + `pagination` + `summary` (`income`, `expense`, `profit` dari transaksi terposting, `draftCount`) untuk periode yang sama |
+| GET | `/api/finance/records/:id` | | Satu transaksi |
+| POST | `/api/finance/records` | `{ type, amount (>0), description (1–500), status? = "draft" }` | Catat transaksi |
+| PATCH | `/api/finance/records/:id` | Sebagian field di atas, mis. `{ "status": "posted" }` | Ubah / posting draf |
+| DELETE | `/api/finance/records/:id` | | Hapus transaksi |
+
 ### Integrasi iklan (Google Ads & Meta)
 
 Semua endpoint butuh `Authorization: Bearer <token>`, kecuali `callback` (dipanggil Google/Meta). Token iklan dienkripsi AES-256-GCM dan tidak pernah dikirim ke frontend. `:provider` = `google` | `meta`.

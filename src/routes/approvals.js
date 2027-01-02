@@ -6,8 +6,40 @@ import { publishAd } from "../services/adPlatform.js";
 
 const router = Router();
 const decisionSchema = z.object({ decision: z.enum(["approve", "reject"]) });
+const listSchema = z.object({
+  status: z.enum(["pending", "approved", "rejected", "all"]).default("pending"),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
 
-router.get("/pending", async (req, res) => res.json({ ok: true, approvals: await prisma.agentApproval.findMany({ where: { businessId: req.user.businessId, status: "pending" }, orderBy: { createdAt: "asc" } }) }));
+/** Attaches the ad campaign to PUBLISH_AD approvals so the UI can show what gets published. */
+async function withCampaigns(approvals, businessId) {
+  const ids = [...new Set(approvals.filter((a) => a.actionType === "PUBLISH_AD").map((a) => a.payloadJson?.campaignId).filter(Boolean))];
+  if (!ids.length) return approvals.map((approval) => ({ ...approval, campaign: null }));
+  const campaigns = await prisma.adCampaign.findMany({ where: { id: { in: ids }, businessId } });
+  const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
+  return approvals.map((approval) => ({ ...approval, campaign: byId.get(approval.payloadJson?.campaignId) ?? null }));
+}
+
+async function listApprovals(businessId, { status, limit }) {
+  const approvals = await prisma.agentApproval.findMany({
+    where: { businessId, ...(status === "all" ? {} : { status }) },
+    // Pending: oldest first (queue). History: newest decision first.
+    orderBy: status === "pending" ? { createdAt: "asc" } : [{ approvedAt: "desc" }, { createdAt: "desc" }],
+    take: limit,
+  });
+  return withCampaigns(approvals, businessId);
+}
+
+// GET /api/approvals?status=pending|approved|rejected|all&limit=50
+router.get("/", async (req, res) => {
+  const parsed = listSchema.safeParse(req.query);
+  if (!parsed.success) throw httpError(400, parsed.error.issues[0].message);
+  return res.json({ ok: true, approvals: await listApprovals(req.user.businessId, parsed.data) });
+});
+
+router.get("/pending", async (req, res) =>
+  res.json({ ok: true, approvals: await listApprovals(req.user.businessId, { status: "pending", limit: 100 }) })
+);
 router.post("/:id/decision", async (req, res) => {
   const parsed = decisionSchema.safeParse(req.body);
   if (!parsed.success) throw httpError(400, parsed.error.issues[0].message);

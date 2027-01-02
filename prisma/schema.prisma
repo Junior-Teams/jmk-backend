@@ -96,6 +96,7 @@ model BusinessProfile {
   rawMaterials     RawMaterial[]
   products         Product[]
   financialRecords FinancialRecord[]
+  budgets          Budget[]
   mediaPlans       MediaPlan[]
   adCampaigns      AdCampaign[]
   approvals        AgentApproval[]
@@ -144,12 +145,32 @@ model FinancialRecord {
   type           FinancialType
   amount         Float
   description    String          @db.Text
+  /// Expense category (EXPENSE_CATEGORIES in routes/finance.js); null for income / uncategorised.
+  category       String?         @db.VarChar(40)
   status         FinancialStatus @default(draft)
   createdByAgent Boolean         @default(false)
   createdAt      DateTime        @default(now())
   business       BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
 
   @@index([businessId, status])
+  @@index([businessId, category])
+}
+
+/// Monthly spending limit for one expense category.
+model Budget {
+  id          String          @id @default(cuid())
+  businessId  String
+  category    String          @db.VarChar(40)
+  /// Calendar month, "YYYY-MM".
+  month       String          @db.Char(7)
+  limitAmount Float
+  note        String?         @db.Text
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  business    BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, category, month])
+  @@index([businessId, month])
 }
 
 model MediaPlan {

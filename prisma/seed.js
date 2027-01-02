@@ -89,15 +89,33 @@ async function upsertSeedData() {
   ]);
 
   const records = [
-    { id: "seed-umkm-income", type: "income", amount: 1350000, description: "Penjualan brownies minggu ini", status: "posted" },
-    { id: "seed-umkm-expense", type: "expense", amount: 420000, description: "Belanja bahan baku", status: "posted" },
-    { id: "seed-umkm-draft-expense", type: "expense", amount: 150000, description: "Estimasi biaya kemasan", status: "draft" },
+    { id: "seed-umkm-income", type: "income", amount: 1350000, description: "Penjualan brownies minggu ini", status: "posted", category: null },
+    { id: "seed-umkm-expense", type: "expense", amount: 420000, description: "Belanja bahan baku", status: "posted", category: "Bahan baku" },
+    { id: "seed-umkm-draft-expense", type: "expense", amount: 150000, description: "Estimasi biaya kemasan", status: "draft", category: "Kemasan" },
+    { id: "seed-umkm-packaging", type: "expense", amount: 260000, description: "Box brownies dan stiker label", status: "posted", category: "Kemasan" },
+    { id: "seed-umkm-ads-spend", type: "expense", amount: 230000, description: "Biaya iklan Google Ads minggu ini", status: "posted", category: "Iklan & promosi" },
   ];
   for (const record of records) {
     await prisma.financialRecord.upsert({
       where: { id: record.id },
       update: { ...record, businessId: business.id, createdByAgent: false },
       create: { ...record, businessId: business.id, createdByAgent: false },
+    });
+  }
+
+  // Budgets for the current month: one safe, one close to the limit, one over it.
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const budgets = [
+    { id: "seed-budget-materials", category: "Bahan baku", limitAmount: 1500000, note: "Tepung, cokelat, telur, dan mentega." },
+    { id: "seed-budget-packaging", category: "Kemasan", limitAmount: 300000, note: "Box dan stiker untuk 200 porsi." },
+    { id: "seed-budget-ads", category: "Iklan & promosi", limitAmount: 200000, note: "Plafon iklan bulanan yang dipakai agen." },
+  ];
+  for (const budget of budgets) {
+    await prisma.budget.upsert({
+      where: { id: budget.id },
+      update: { ...budget, month, businessId: business.id },
+      create: { ...budget, month, businessId: business.id },
     });
   }
 

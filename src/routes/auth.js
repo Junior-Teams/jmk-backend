@@ -102,7 +102,7 @@ router.post("/google", async (req, res) => {
 
   const email = googleIdentity.email.toLowerCase();
   try {
-    const account = await prisma.oauthAccount.findUnique({
+    const account = await prisma.oAuthAccount.findUnique({
       where: { provider_providerAccountId: { provider: "google", providerAccountId: googleIdentity.sub } },
       include: { user: { include: { businessProfile: true } } },
     });
