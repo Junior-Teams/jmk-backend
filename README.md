@@ -153,6 +153,20 @@ Catatan:
 - Background removal offline butuh RAM/CPU lumayan (di laptop x64 ~6–15 detik & puncak ~1.2 GB saat model load; STB bisa lebih lambat). Kalau STB mepet: `BG_REMOVAL_MODEL=small`, `BG_REMOVAL_MAX_PHOTOS=1`, `POSTER_AI_COPY=false`, atau `BG_REMOVAL_PROVIDER=none`.
 - Rate limit poster default 10 request/menit/IP (`POSTER_RATE_LIMIT_MAX`).
 
+### Autentikasi (`/api/auth`)
+
+Semua body berupa JSON (`Content-Type: application/json`). Login/register/google mengembalikan `{ ok, token, user }`; `token` adalah JWT 7 hari yang dikirim balik sebagai `Authorization: Bearer <token>`. `user` berisi `id`, `email`, `role`, `businessProfile`, dan `profileComplete`.
+
+| Method | Endpoint | Body / Header | Fungsi |
+|---|---|---|---|
+| POST | `/api/auth/register` | `{ email, password (8–200), businessName (1–120), category (1–80) }` | Daftar akun + profil usaha. `409` kalau email sudah terdaftar |
+| POST | `/api/auth/login` | `{ email, password }` | Login email. `401` kalau salah |
+| POST | `/api/auth/google` | `{ credential }` (Google `id_token`) | Login/daftar Google. Akun baru mendapat profil placeholder (`Usaha Saya` / `Belum dipilih`) → `profileComplete: false` |
+| GET | `/api/auth/me` | `Authorization: Bearer` | User + profil terbaru dari database, `profileComplete`, `providers` (`password`, `google`). `Cache-Control: no-store` |
+| PUT | `/api/auth/profile/setup` | `Authorization: Bearer` + `{ businessName, category, avatarUrl?, isPublic? }` | Lengkapi/ubah profil usaha. Kategori placeholder ditolak |
+
+`GOOGLE_CLIENT_ID` backend harus sama dengan milik frontend, karena `aud` pada `id_token` dicek.
+
 ### Integrasi iklan (Google Ads & Meta)
 
 Semua endpoint butuh `Authorization: Bearer <token>`, kecuali `callback` (dipanggil Google/Meta). Token iklan dienkripsi AES-256-GCM dan tidak pernah dikirim ke frontend. `:provider` = `google` | `meta`.

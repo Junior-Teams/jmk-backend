@@ -7,8 +7,40 @@ import { httpError } from "../middlewares/error.js";
 import { requireAuth } from "../middlewares/auth.js";
 
 const router = Router();
+
+// A Google sign-up has no business data yet, so its profile starts with these
+// placeholders until the user fills them in via PUT /profile/setup.
+export const PLACEHOLDER_BUSINESS_NAME = "Usaha Saya";
+export const PLACEHOLDER_CATEGORY = "Belum dipilih";
+
 const credentialsSchema = z.object({ email: z.string().email().transform((value) => value.toLowerCase()), password: z.string().min(8).max(200) });
-const profileSchema = z.object({ businessName: z.string().trim().min(1).max(120), category: z.string().trim().min(1).max(80), avatarUrl: z.string().url().nullable().optional(), isPublic: z.boolean().optional() });
+const profileSchema = z.object({
+  businessName: z.string().trim().min(1).max(120),
+  category: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .refine((value) => value !== PLACEHOLDER_CATEGORY, "Pilih kategori usaha terlebih dahulu."),
+  avatarUrl: z.string().url().nullable().optional(),
+  isPublic: z.boolean().optional(),
+});
+
+/** True once the profile no longer carries the Google sign-up placeholder. */
+export function isProfileComplete(profile) {
+  return Boolean(profile?.businessName?.trim() && profile?.category?.trim() && profile.category !== PLACEHOLDER_CATEGORY);
+}
+
+/** Public shape of a user in every auth response (never includes passwordHash). */
+export function serializeAuthUser(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    businessProfile: user.businessProfile,
+    profileComplete: isProfileComplete(user.businessProfile),
+  };
+}
 
 function tokenFor(user) {
   if (!process.env.JWT_SECRET) throw httpError(500, "JWT_SECRET belum dikonfigurasi.");
@@ -23,7 +55,7 @@ router.post("/register", async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 12);
   try {
     const user = await prisma.user.create({ data: { email, passwordHash, businessProfile: { create: { businessName, category } } }, include: { businessProfile: true } });
-    return res.status(201).json({ ok: true, token: tokenFor(user), user: { id: user.id, email: user.email, role: user.role, businessProfile: user.businessProfile } });
+    return res.status(201).json({ ok: true, token: tokenFor(user), user: serializeAuthUser(user) });
   } catch (error) {
     if (error?.code === "P2002") throw httpError(409, "Email sudah terdaftar.");
     throw error;
@@ -36,7 +68,7 @@ router.post("/login", async (req, res) => {
   if (!process.env.JWT_SECRET) throw httpError(500, "JWT_SECRET belum dikonfigurasi.");
   const user = await prisma.user.findUnique({ where: { email: parsed.data.email }, include: { businessProfile: true } });
   if (!user?.passwordHash || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) throw httpError(401, "Email atau password salah.");
-  return res.json({ ok: true, token: tokenFor(user), user: { id: user.id, email: user.email, role: user.role, businessProfile: user.businessProfile } });
+  return res.json({ ok: true, token: tokenFor(user), user: serializeAuthUser(user) });
 });
 
 router.post("/google", async (req, res) => {
@@ -87,8 +119,8 @@ router.post("/google", async (req, res) => {
                 ...(existingUser.businessProfile ? {} : {
                   businessProfile: {
                     create: {
-                      businessName: "Usaha Saya",
-                      category: "Belum dipilih",
+                      businessName: PLACEHOLDER_BUSINESS_NAME,
+                      category: PLACEHOLDER_CATEGORY,
                       avatarUrl: googleIdentity.picture || null,
                     },
                   },
@@ -102,8 +134,8 @@ router.post("/google", async (req, res) => {
                 oauthAccounts: { create: { provider: "google", providerAccountId: googleIdentity.sub } },
                 businessProfile: {
                   create: {
-                    businessName: "Usaha Saya",
-                    category: "Belum dipilih",
+                    businessName: PLACEHOLDER_BUSINESS_NAME,
+                    category: PLACEHOLDER_CATEGORY,
                     avatarUrl: googleIdentity.picture || null,
                   },
                 },
@@ -117,7 +149,7 @@ router.post("/google", async (req, res) => {
     return res.json({
       ok: true,
       token: tokenFor(user),
-      user: { id: user.id, email: user.email, role: user.role, businessProfile: user.businessProfile },
+      user: serializeAuthUser(user),
     });
   } catch (error) {
     if (error?.code === "P2002") throw httpError(409, "Akun Google ini sudah tertaut ke akun lain. Coba login ulang.");
@@ -125,11 +157,34 @@ router.post("/google", async (req, res) => {
   }
 });
 
+// Current user + business profile, read fresh from the database. The frontend
+// uses it to verify profile completion instead of trusting its own session.
+router.get("/me", requireAuth, async (req, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.user.userId },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      createdAt: true,
+      passwordHash: true,
+      businessProfile: { select: { id: true, businessName: true, category: true, avatarUrl: true, isPublic: true } },
+      oauthAccounts: { select: { provider: true } },
+    },
+  });
+  if (!user?.businessProfile) throw httpError(401, "Akun tidak memiliki profil usaha.");
+
+  const { passwordHash, oauthAccounts, createdAt, ...rest } = user;
+  const providers = [...new Set([...(passwordHash ? ["password"] : []), ...oauthAccounts.map((account) => account.provider)])];
+  res.set("Cache-Control", "no-store");
+  return res.json({ ok: true, user: { ...serializeAuthUser(rest), createdAt, providers } });
+});
+
 router.put("/profile/setup", requireAuth, async (req, res) => {
   const parsed = profileSchema.safeParse(req.body);
   if (!parsed.success) throw httpError(400, parsed.error.issues[0].message);
   const profile = await prisma.businessProfile.update({ where: { id: req.user.businessId }, data: parsed.data });
-  return res.json({ ok: true, profile });
+  return res.json({ ok: true, profile, profileComplete: isProfileComplete(profile) });
 });
 
 export default router;
